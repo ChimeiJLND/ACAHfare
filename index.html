@@ -273,7 +273,7 @@ const HOSPITAL_ADDRESS = '台南市佳里區佳興里佳里興606號';
 const HOSPITAL_QUERIES = ['佳里奇美醫院, 台南市佳里區', '台南市佳里區佳里興606號'];
 
 // ---------- 資料儲存 ----------
-const ORG_KEY = 'mileage-orgs-v5';       // 居護所（車資標準，支援 linear / tiered）
+const ORG_KEY = 'mileage-orgs-v6';       // 居護所（車資標準，支援 linear / tiered）
 const FAC_KEY = 'mileage-facilities-v2'; // 機構（ACAH 合作機構，含官方公里數）
 
 function loadList(key){ try{ return JSON.parse(localStorage.getItem(key)) || []; }catch(e){ return []; } }
@@ -281,7 +281,7 @@ function saveList(key, arr){ localStorage.setItem(key, JSON.stringify(arr)); }
 
 const DEFAULT_ORGS = [
   { id: uid(), name:'佳里奇美醫院居護所', type:'linear', baseFare:15, baseKm:1, perKmFare:15, roundTrip:'two', brackets:[] },
-  { id: uid(), name:'信福居護所', type:'tiered', baseFare:0, baseKm:0, perKmFare:0, roundTrip:'two',
+  { id: uid(), name:'信福居護所', type:'tiered', baseFare:0, baseKm:0, perKmFare:0, roundTrip:'one',
     brackets:[ {upToKm:5, fare:400}, {upToKm:10, fare:550}, {upToKm:15, fare:700}, {upToKm:20, fare:850} ] },
   { id: uid(), name:'三順居護所', type:'linear', baseFare:15, baseKm:1, perKmFare:15, roundTrip:'two', brackets:[] },
   { id: uid(), name:'永春居護所', type:'linear', baseFare:85, baseKm:1.25, perKmFare:25, roundTrip:'two', brackets:[] }
