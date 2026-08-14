@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>里程車資計算</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #EAEEE8;
+    --card: #FBFAF6;
+    --ink: #33393A;
+    --ink-soft: #6B7472;
+    --teal: #5F8A7E;
+    --teal-deep: #3F6459;
+    --clay: #C08772;
+    --line: #D8DED6;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; min-height:100vh;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(95,138,126,0.10), transparent 45%),
+      radial-gradient(circle at 90% 90%, rgba(192,135,114,0.10), transparent 45%),
+      var(--bg);
+    font-family:'Noto Sans TC', system-ui, sans-serif;
+    color:var(--ink);
+    display:flex; justify-content:center;
+    padding:40px 16px;
+  }
+  .wrap{ width:100%; max-width:560px; }
+  .eyebrow{ font-size:13px; letter-spacing:.16em; color:var(--teal-deep); font-weight:700; text-transform:uppercase; margin-bottom:6px; }
+  h1{ font-family:'Noto Serif TC', serif; font-size:26px; margin:0 0 4px; font-weight:700; }
+  .sub{ color:var(--ink-soft); font-size:14px; margin-bottom:24px; }
+
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:22px; box-shadow:0 1px 2px rgba(0,0,0,.03); margin-bottom:16px; }
+  .card h2{ font-size:14px; margin:0 0 14px; color:var(--teal-deep); font-weight:700; }
+
+  label{ display:block; font-size:13px; font-weight:700; color:var(--teal-deep); margin-bottom:6px; }
+  .field{ margin-bottom:14px; }
+  input[type=text], input[type=number], select{
+    width:100%; padding:11px 13px; border-radius:10px; border:1px solid var(--line);
+    background:#fff; font-size:15px; font-family:inherit; color:var(--ink);
+  }
+  input:focus, select:focus{ outline:2px solid var(--teal); outline-offset:1px; }
+  .row2{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .row3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+
+  .seg{ display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-bottom:14px; }
+  .seg button{
+    flex:1; padding:10px; border:none; background:#fff; color:var(--ink-soft);
+    font-family:inherit; font-size:14px; font-weight:700; cursor:pointer;
+  }
+  .seg button.active{ background:var(--teal-deep); color:#fff; }
+  .seg button:not(:last-child){ border-right:1px solid var(--line); }
+
+  .hospital-box{
+    display:flex; align-items:center; gap:12px;
+    background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px;
+  }
+  .hospital-box .dot{ width:10px; height:10px; border-radius:50%; background:var(--teal); flex-shrink:0; }
+  .hospital-box .name{ font-size:15px; font-weight:700; }
+  .hospital-box .addr{ font-size:13px; color:var(--ink-soft); margin-top:2px; }
+
+  .info-box{
+    background:#fff; border:1px solid var(--line); border-radius:10px;
+    padding:12px 14px; font-size:13px; color:var(--ink-soft); margin-bottom:14px; line-height:1.7;
+  }
+  .info-box b{ color:var(--ink); }
+  .empty-hint{ font-size:13px; color:var(--ink-soft); padding:10px 0; }
+
+  button.primary{
+    width:100%; padding:13px; border:none; border-radius:10px;
+    background:var(--teal-deep); color:#fff; font-size:15px; font-weight:700;
+    cursor:pointer; font-family:inherit;
+  }
+  button.primary:hover{ background:#345349; }
+  button.primary:disabled{ background:#9db3ac; cursor:wait; }
+  button.ghost{
+    padding:9px 12px; border:1px solid var(--line); border-radius:8px; background:#fff;
+    color:var(--teal-deep); font-family:inherit; font-size:13px; font-weight:700; cursor:pointer;
+  }
+  button.ghost:hover{ background:var(--bg); }
+  button.link{ background:none; border:none; color:var(--teal-deep); font-size:12px; font-weight:700; cursor:pointer; padding:2px 0; font-family:inherit; text-decoration:underline; }
+  button.link.danger{ color:#B4503E; }
+
+  .status{ font-size:13px; color:var(--ink-soft); margin-top:10px; min-height:18px; }
+  .status.error{ color:#B4503E; }
+  .status.warn{ color:#9C7A2A; }
+
+  .result{ display:none; margin-top:18px; padding-top:18px; border-top:1px dashed var(--line); }
+  .result.show{ display:block; }
+  .result-row{ display:flex; justify-content:space-between; align-items:baseline; padding:6px 0; }
+  .result-row .k{ color:var(--ink-soft); font-size:14px; }
+  .result-row .v{ font-size:15px; font-weight:700; }
+  .result-row.total .v{ font-size:24px; font-family:'Noto Serif TC', serif; color:var(--clay); }
+  .result-row.total .k{ font-size:14px; font-weight:700; color:var(--ink); }
+
+  details{ margin-top:2px; }
+  summary{ cursor:pointer; font-size:13px; font-weight:700; color:var(--teal-deep); padding:4px 0; list-style:none; }
+  summary::-webkit-details-marker{ display:none; }
+  summary:before{ content:'⚙ '; }
+  .manage-body{ padding-top:14px; }
+
+  .list-item{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 12px; background:#fff; border:1px solid var(--line); border-radius:10px; margin-bottom:8px;
+  }
+  .list-item .meta{ font-size:12px; color:var(--ink-soft); margin-top:2px; line-height:1.6; }
+  .list-item .name{ font-size:14px; font-weight:700; }
+  .list-item .actions{ display:flex; gap:10px; flex-shrink:0; margin-left:10px; }
+
+  .form-box{ background:#fff; border:1px dashed var(--line); border-radius:10px; padding:14px; margin-top:10px; }
+  .foot{ text-align:center; font-size:12px; color:var(--ink-soft); margin-top:20px; line-height:1.8; }
+
+  .bracket-row{ display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:center; margin-bottom:8px; }
+  .bracket-row button{ background:none; border:none; color:#B4503E; font-size:16px; cursor:pointer; padding:0 4px; }
+  .bracket-head{ font-size:12px; color:var(--ink-soft); margin-bottom:6px; display:grid; grid-template-columns:1fr 1fr auto; gap:8px; }
+  .bracket-head span:last-child{ width:22px; }
+
+  .fac-search{ margin-bottom:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">居家訪視 · 交通試算</div>
+  <h1>里程與車資計算</h1>
+  <div class="sub">出發地固定為佳里奇美醫院，依選擇的居護所套用對應車資標準。</div>
+
+  <!-- 出發地：固定醫院 -->
+  <div class="card">
+    <h2>出發地</h2>
+    <div class="hospital-box">
+      <div class="dot"></div>
+      <div>
+        <div class="name">佳里奇美醫院</div>
+        <div class="addr">台南市佳里區佳興里佳里興606號</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 居護所：僅決定車資標準 -->
+  <div class="card">
+    <h2>居護所（決定車資標準）</h2>
+    <div class="field">
+      <select id="orgSelect"></select>
+    </div>
+    <div class="info-box" id="orgInfo">尚未選擇居護所</div>
+
+    <details id="orgManage">
+      <summary>管理居護所車資標準</summary>
+      <div class="manage-body">
+        <div id="orgList"></div>
+        <button class="ghost" id="orgAddBtn" type="button">＋ 新增居護所</button>
+
+        <div class="form-box" id="orgForm" style="display:none;">
+          <div class="field"><label>居護所名稱</label><input type="text" id="f_orgName"></div>
+
+          <div class="field">
+            <label>計費方式</label>
+            <div class="seg" id="orgTypeSeg">
+              <button type="button" class="active" data-fare-type="linear">起跳＋續程每公里</button>
+              <button type="button" data-fare-type="tiered">公里區間定價</button>
+            </div>
+          </div>
+
+          <div id="linearFields">
+            <div class="row3">
+              <div class="field"><label>起跳價（元）</label><input type="number" id="f_orgBaseFare" value="85" min="0"></div>
+              <div class="field"><label>起跳公里</label><input type="number" id="f_orgBaseKm" value="1.25" min="0" step="0.05"></div>
+              <div class="field"><label>每公里（元）</label><input type="number" id="f_orgPerKm" value="20" min="0"></div>
+            </div>
+          </div>
+
+          <div id="tieredFields" style="display:none;">
+            <label>公里區間（上限公里 → 金額）</label>
+            <div class="bracket-head"><span>公里數以下</span><span>金額（元）</span><span></span></div>
+            <div id="bracketRows"></div>
+            <button class="ghost" id="addBracketBtn" type="button" style="margin-top:4px;">＋ 新增區間</button>
+            <div class="hint" style="font-size:12px;color:var(--ink-soft);margin-top:8px;">
+              例：5公里以下 400、10公里以下 550…依序往下加。超過最後一個區間會提示需人工確認。
+            </div>
+          </div>
+
+          <div class="field" style="margin-top:14px;">
+            <label>來回計算</label>
+            <select id="f_orgRoundTrip"><option value="one">單程</option><option value="two">來回（距離 ×2）</option></select>
+          </div>
+
+          <div style="display:flex; gap:10px;">
+            <button class="ghost" id="orgSaveBtn" type="button">儲存</button>
+            <button class="link danger" id="orgCancelBtn" type="button">取消</button>
+          </div>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <!-- 目的地 -->
+  <div class="card">
+    <h2>目的地</h2>
+    <div class="seg" id="destTypeSeg">
+      <button type="button" class="active" data-type="home">案家</button>
+      <button type="button" data-type="facility">機構</button>
+    </div>
+
+    <div id="homeField">
+      <div class="field">
+        <label for="homeAddr">案家地址</label>
+        <input type="text" id="homeAddr" placeholder="輸入案家完整地址">
+      </div>
+      <div class="field">
+        <label for="homeKm">或直接輸入公里數（選填，地圖查不到地址時可用這個跳過查詢）</label>
+        <input type="number" id="homeKm" min="0" step="0.1" placeholder="例：8.5，留空則自動查詢">
+      </div>
+    </div>
+
+    <div id="facilityField" style="display:none;">
+      <div class="field">
+        <label for="facilitySelect">選擇機構（ACAH 合作機構，公里數為醫院提供之官方合作里程）</label>
+        <select id="facilitySelect"></select>
+      </div>
+      <div class="info-box" id="facInfo"></div>
+
+      <details id="facManage">
+        <summary>管理機構清單</summary>
+        <div class="manage-body">
+          <div id="facList"></div>
+          <button class="ghost" id="facAddBtn" type="button">＋ 新增機構</button>
+          <div class="form-box" id="facForm" style="display:none;">
+            <div class="field"><label>機構名稱</label><input type="text" id="f_facName"></div>
+            <div class="row2">
+              <div class="field"><label>官方合作公里數（選填，優先使用）</label><input type="number" id="f_facKm" min="0" step="0.1" placeholder="例：2.9"></div>
+              <div class="field"><label>電話（選填）</label><input type="text" id="f_facPhone" placeholder="例：06-1234567"></div>
+            </div>
+            <div class="field"><label>地址（選填，未填公里數時用於自動查詢距離）</label><input type="text" id="f_facAddr"></div>
+            <div style="display:flex; gap:10px;">
+              <button class="ghost" id="facSaveBtn" type="button">儲存</button>
+              <button class="link danger" id="facCancelBtn" type="button">取消</button>
+            </div>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- 計算 -->
+  <div class="card">
+    <button class="primary" id="calcBtn">計算距離與車資</button>
+    <div class="status" id="status"></div>
+    <div class="result" id="result">
+      <div class="result-row"><span class="k">行車距離</span><span class="v" id="kmOut">–</span></div>
+      <div class="result-row"><span class="k">預估車程</span><span class="v" id="timeOut">–</span></div>
+      <div class="result-row"><span class="k">車資標準</span><span class="v" id="stdOut">–</span></div>
+      <div class="result-row total"><span class="k">預估車資</span><span class="v" id="fareOut">–</span></div>
+    </div>
+  </div>
+
+  <div class="foot">
+    案家地址查詢由 OpenStreetMap Nominatim 提供，路線由 OSRM 提供。<br>
+    ACAH 合作機構之公里數採用醫院提供的官方合作里程，不再另外查詢路線。<br>
+    清單與車資標準儲存在此瀏覽器中，換裝置需重新輸入。
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+const HOSPITAL_NAME = '佳里奇美醫院';
+const HOSPITAL_ADDRESS = '台南市佳里區佳興里佳里興606號';
+const HOSPITAL_QUERIES = ['佳里奇美醫院, 台南市佳里區', '台南市佳里區佳里興606號'];
+
+// ---------- 資料儲存 ----------
+const ORG_KEY = 'mileage-orgs-v5';       // 居護所（車資標準，支援 linear / tiered）
+const FAC_KEY = 'mileage-facilities-v2'; // 機構（ACAH 合作機構，含官方公里數）
+
+function loadList(key){ try{ return JSON.parse(localStorage.getItem(key)) || []; }catch(e){ return []; } }
+function saveList(key, arr){ localStorage.setItem(key, JSON.stringify(arr)); }
+
+const DEFAULT_ORGS = [
+  { id: uid(), name:'佳里奇美醫院居護所', type:'linear', baseFare:15, baseKm:1, perKmFare:15, roundTrip:'two', brackets:[] },
+  { id: uid(), name:'信福居護所', type:'tiered', baseFare:0, baseKm:0, perKmFare:0, roundTrip:'two',
+    brackets:[ {upToKm:5, fare:400}, {upToKm:10, fare:550}, {upToKm:15, fare:700}, {upToKm:20, fare:850} ] },
+  { id: uid(), name:'三順居護所', type:'linear', baseFare:15, baseKm:1, perKmFare:15, roundTrip:'two', brackets:[] },
+  { id: uid(), name:'永春居護所', type:'linear', baseFare:85, baseKm:1.25, perKmFare:25, roundTrip:'two', brackets:[] }
+];
+
+// ACAH 合作機構清單：公里數為醫院提供的官方合作里程（單程，離醫院公里數）
+const DEFAULT_FACILITIES = [
+  { name:'佳暘護理之家', phone:'06-7215159', km:2.9 },
+  { name:'公園老人長期照顧中心', phone:'0936-816673', km:2.9 },
+  { name:'順園老人長期照顧中心', phone:'06-7941286', km:3.6 },
+  { name:'喜園老人長期照顧中心', phone:'', km:3.6 },
+  { name:'善園老人長期照顧中心', phone:'', km:3.6 },
+  { name:'健樂老人長期照顧中心', phone:'06-7824962', km:6.0 },
+  { name:'樂健心邨老人長期照顧中心', phone:'06-7824962', km:6.0 },
+  { name:'孝心護理之家', phone:'06-7837499', km:6.0 },
+  { name:'馨園老人長期照顧中心', phone:'06-7834077', km:6.2 },
+  { name:'為仁老人長期照顧中心', phone:'06-7956402', km:10.1 },
+  { name:'辰安護理之家', phone:'06-7958559', km:10.2 },
+  { name:'和平老人長期照顧中心', phone:'06-6898268', km:13.2 },
+  { name:'葫蘆埤護理之家', phone:'06-5790719', km:14.8 },
+  { name:'麗新老人養護中心', phone:'06-2873078', km:16 },
+  { name:'佳欣老人長期照顧中心', phone:'06-2873078', km:16 },
+  { name:'融園護理之家', phone:'06-5793333', km:20.5 }
+].map(f => ({ id: uid(), address:'', ...f }));
+
+let orgs = loadList(ORG_KEY);
+if(!orgs.length){ orgs = DEFAULT_ORGS; saveList(ORG_KEY, orgs); }
+
+let facilities = loadList(FAC_KEY);
+if(!facilities.length){ facilities = DEFAULT_FACILITIES; saveList(FAC_KEY, facilities); }
+
+let selectedOrgId = localStorage.getItem('mileage-selected-org') || (orgs[0] && orgs[0].id) || '';
+let selectedFacId = localStorage.getItem('mileage-selected-fac') || (facilities[0] && facilities[0].id) || '';
+let editingOrgId = null;
+let editingFacId = null;
+let destType = 'home';
+let formFareType = 'linear';
+let formBrackets = [];
+
+// ---------- 居護所：下拉、資訊卡、清單 ----------
+function fareSummary(o){
+  if(o.type === 'tiered'){
+    if(!o.brackets.length) return '尚未設定區間';
+    return o.brackets.map(b=>`${b.upToKm}km內 ${b.fare}元`).join('、');
+  }
+  return `起跳${o.baseFare}元/${o.baseKm}km，每km ${o.perKmFare}元`;
+}
+function renderOrgSelect(){
+  const sel = $('orgSelect');
+  sel.innerHTML = '';
+  if(!orgs.length){
+    sel.innerHTML = '<option value="">尚無居護所，請先新增</option>';
+    $('orgInfo').textContent = '請先在下方「管理居護所車資標準」新增居護所';
+    return;
+  }
+  orgs.forEach(o=>{
+    const opt = document.createElement('option');
+    opt.value = o.id; opt.textContent = o.name;
+    if(o.id === selectedOrgId) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  if(!orgs.find(o=>o.id===selectedOrgId)) selectedOrgId = orgs[0].id;
+  renderOrgInfo();
+}
+function renderOrgInfo(){
+  const o = orgs.find(x=>x.id===selectedOrgId);
+  if(!o){ $('orgInfo').textContent = '尚未選擇居護所'; return; }
+  $('orgInfo').innerHTML = `<b>${o.name}</b>　${fareSummary(o)}（預設${o.roundTrip==='two'?'來回':'單程'}）`;
+}
+function renderOrgList(){
+  const box = $('orgList');
+  if(!orgs.length){ box.innerHTML = '<div class="empty-hint">尚未新增任何居護所</div>'; return; }
+  box.innerHTML = '';
+  orgs.forEach(o=>{
+    const div = document.createElement('div');
+    div.className = 'list-item';
+    div.innerHTML = `
+      <div>
+        <div class="name">${o.name}</div>
+        <div class="meta">${fareSummary(o)}，預設${o.roundTrip==='two'?'來回':'單程'}</div>
+      </div>
+      <div class="actions">
+        <button class="link" data-edit="${o.id}">編輯</button>
+        <button class="link danger" data-del="${o.id}">刪除</button>
+      </div>`;
+    box.appendChild(div);
+  });
+  box.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click', ()=>openOrgForm(b.dataset.edit)));
+  box.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click', ()=>{
+    orgs = orgs.filter(o=>o.id!==b.dataset.del);
+    saveList(ORG_KEY, orgs);
+    if(selectedOrgId===b.dataset.del) selectedOrgId = orgs[0]?.id || '';
+    renderOrgList(); renderOrgSelect();
+  }));
+}
+
+function setFareTypeUI(type){
+  formFareType = type;
+  $('orgTypeSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('active', b.dataset.fareType===type));
+  $('linearFields').style.display = type==='linear' ? 'block' : 'none';
+  $('tieredFields').style.display = type==='tiered' ? 'block' : 'none';
+}
+function renderBracketRows(){
+  const box = $('bracketRows');
+  box.innerHTML = '';
+  formBrackets.forEach((b, idx)=>{
+    const row = document.createElement('div');
+    row.className = 'bracket-row';
+    row.innerHTML = `
+      <input type="number" min="0" step="0.5" value="${b.upToKm}" data-idx="${idx}" data-f="upToKm">
+      <input type="number" min="0" value="${b.fare}" data-idx="${idx}" data-f="fare">
+      <button type="button" data-remove="${idx}">×</button>`;
+    box.appendChild(row);
+  });
+  box.querySelectorAll('input').forEach(inp=>{
+    inp.addEventListener('input', e=>{
+      const idx = parseInt(e.target.dataset.idx);
+      const f = e.target.dataset.f;
+      formBrackets[idx][f] = parseFloat(e.target.value)||0;
+    });
+  });
+  box.querySelectorAll('[data-remove]').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      formBrackets.splice(parseInt(b.dataset.remove),1);
+      renderBracketRows();
+    });
+  });
+}
+$('addBracketBtn').addEventListener('click', ()=>{
+  const last = formBrackets[formBrackets.length-1];
+  formBrackets.push({ upToKm: last ? last.upToKm+5 : 5, fare: last ? last.fare+150 : 400 });
+  renderBracketRows();
+});
+$('orgTypeSeg').addEventListener('click', e=>{
+  const btn = e.target.closest('button[data-fare-type]');
+  if(!btn) return;
+  setFareTypeUI(btn.dataset.fareType);
+});
+
+function openOrgForm(id){
+  editingOrgId = id || null;
+  const o = id ? orgs.find(x=>x.id===id) : null;
+  $('f_orgName').value = o ? o.name : '';
+  $('f_orgBaseFare').value = o ? o.baseFare : 85;
+  $('f_orgBaseKm').value = o ? o.baseKm : 1.25;
+  $('f_orgPerKm').value = o ? o.perKmFare : 20;
+  $('f_orgRoundTrip').value = o ? o.roundTrip : 'one';
+  formBrackets = o && o.brackets ? o.brackets.map(b=>({...b})) : [];
+  setFareTypeUI(o ? o.type : 'linear');
+  renderBracketRows();
+  $('orgForm').style.display = 'block';
+}
+$('orgAddBtn').addEventListener('click', ()=>openOrgForm(null));
+$('orgCancelBtn').addEventListener('click', ()=>{ $('orgForm').style.display='none'; });
+$('orgSaveBtn').addEventListener('click', ()=>{
+  const name = $('f_orgName').value.trim();
+  if(!name){ alert('請填寫居護所名稱'); return; }
+  if(formFareType==='tiered' && !formBrackets.length){ alert('請至少新增一個公里區間'); return; }
+  const sortedBrackets = [...formBrackets].sort((a,b)=>a.upToKm-b.upToKm);
+  const entry = {
+    id: editingOrgId || uid(),
+    name,
+    type: formFareType,
+    baseFare: parseFloat($('f_orgBaseFare').value)||0,
+    baseKm: parseFloat($('f_orgBaseKm').value)||0,
+    perKmFare: parseFloat($('f_orgPerKm').value)||0,
+    roundTrip: $('f_orgRoundTrip').value,
+    brackets: sortedBrackets
+  };
+  if(editingOrgId){
+    orgs = orgs.map(o=>o.id===editingOrgId?entry:o);
+  }else{
+    orgs.push(entry);
+    selectedOrgId = entry.id;
+  }
+  saveList(ORG_KEY, orgs);
+  $('orgForm').style.display='none';
+  renderOrgList(); renderOrgSelect();
+});
+$('orgSelect').addEventListener('change', e=>{
+  selectedOrgId = e.target.value;
+  localStorage.setItem('mileage-selected-org', selectedOrgId);
+  renderOrgInfo();
+});
+
+// ---------- 機構：下拉、資訊卡、清單 ----------
+function facSummary(f){
+  const parts = [];
+  if(f.km != null && f.km !== '') parts.push(`官方公里數 ${f.km} km`);
+  if(f.phone) parts.push(f.phone);
+  if(f.address) parts.push(f.address);
+  return parts.length ? parts.join('｜') : '尚未設定公里數或地址';
+}
+function renderFacSelect(){
+  const sel = $('facilitySelect');
+  sel.innerHTML = '';
+  if(!facilities.length){
+    sel.innerHTML = '<option value="">尚無機構，請先新增</option>';
+    $('facInfo').textContent = '';
+    return;
+  }
+  facilities.forEach(f=>{
+    const opt = document.createElement('option');
+    opt.value = f.id; opt.textContent = f.name;
+    if(f.id === selectedFacId) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  if(!facilities.find(f=>f.id===selectedFacId)) selectedFacId = facilities[0].id;
+  renderFacInfo();
+}
+function renderFacInfo(){
+  const f = facilities.find(x=>x.id===selectedFacId);
+  $('facInfo').innerHTML = f ? `<b>${f.name}</b>　${facSummary(f)}` : '';
+}
+function renderFacList(){
+  const box = $('facList');
+  if(!facilities.length){ box.innerHTML = '<div class="empty-hint">尚未新增任何機構</div>'; return; }
+  box.innerHTML = '';
+  facilities.forEach(f=>{
+    const div = document.createElement('div');
+    div.className = 'list-item';
+    div.innerHTML = `
+      <div><div class="name">${f.name}</div><div class="meta">${facSummary(f)}</div></div>
+      <div class="actions">
+        <button class="link" data-edit="${f.id}">編輯</button>
+        <button class="link danger" data-del="${f.id}">刪除</button>
+      </div>`;
+    box.appendChild(div);
+  });
+  box.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click', ()=>openFacForm(b.dataset.edit)));
+  box.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click', ()=>{
+    facilities = facilities.filter(f=>f.id!==b.dataset.del);
+    saveList(FAC_KEY, facilities);
+    if(selectedFacId===b.dataset.del) selectedFacId = facilities[0]?.id || '';
+    renderFacList(); renderFacSelect();
+  }));
+}
+function openFacForm(id){
+  editingFacId = id || null;
+  const f = id ? facilities.find(x=>x.id===id) : null;
+  $('f_facName').value = f ? f.name : '';
+  $('f_facKm').value = f && f.km != null ? f.km : '';
+  $('f_facPhone').value = f ? (f.phone||'') : '';
+  $('f_facAddr').value = f ? (f.address||'') : '';
+  $('facForm').style.display = 'block';
+}
+$('facAddBtn').addEventListener('click', ()=>openFacForm(null));
+$('facCancelBtn').addEventListener('click', ()=>{ $('facForm').style.display='none'; });
+$('facSaveBtn').addEventListener('click', ()=>{
+  const name = $('f_facName').value.trim();
+  const kmRaw = $('f_facKm').value.trim();
+  const address = $('f_facAddr').value.trim();
+  if(!name){ alert('請填寫機構名稱'); return; }
+  if(!kmRaw && !address){ alert('請至少填寫官方公里數或地址其中一項'); return; }
+  const entry = {
+    id: editingFacId || uid(),
+    name,
+    km: kmRaw ? parseFloat(kmRaw) : null,
+    phone: $('f_facPhone').value.trim(),
+    address
+  };
+  if(editingFacId){
+    facilities = facilities.map(f=>f.id===editingFacId?entry:f);
+  }else{
+    facilities.push(entry);
+    selectedFacId = entry.id;
+  }
+  saveList(FAC_KEY, facilities);
+  $('facForm').style.display='none';
+  renderFacList(); renderFacSelect();
+});
+$('facilitySelect').addEventListener('change', e=>{
+  selectedFacId = e.target.value;
+  localStorage.setItem('mileage-selected-fac', selectedFacId);
+  renderFacInfo();
+});
+
+// ---------- 目的地類型切換 ----------
+$('destTypeSeg').addEventListener('click', e=>{
+  const btn = e.target.closest('button[data-type]');
+  if(!btn) return;
+  destType = btn.dataset.type;
+  $('destTypeSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('active', b===btn));
+  $('homeField').style.display = destType==='home' ? 'block' : 'none';
+  $('facilityField').style.display = destType==='facility' ? 'block' : 'none';
+});
+
+// ---------- 地圖查詢 ----------
+async function geocodeOnce(query){
+  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tw&q=${encodeURIComponent(query)}`;
+  const res = await fetch(url, { headers: { 'Accept-Language': 'zh-TW' } });
+  if(!res.ok) throw new Error('地址查詢服務暫時無法使用');
+  const data = await res.json();
+  if(!data.length) return null;
+  return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
+}
+function buildAddressVariants(address){
+  const variants = [{ q: address, approx: false }];
+  // 去掉「OO里」這類村里名稱後再試一次，避免村里名干擾查詢（仍是精確門牌，非概略）
+  const noVillage = address.replace(/[\u4e00-\u9fa5]{1,4}里(?=[\u4e00-\u9fa5\d])/, '');
+  if(noVillage !== address) variants.push({ q: noVillage, approx: false });
+  // 去掉門牌號只留路名，適用於太新、地圖資料庫還沒收錄門牌的建案（此時是概略定位）
+  const roadOnly = address.replace(/\d+(?:之\d+)?號.*$/, '').trim();
+  if(roadOnly && !variants.some(v=>v.q===roadOnly)) variants.push({ q: roadOnly, approx: true });
+  return variants;
+}
+async function geocode(address, extraQueries){
+  const queries = [...(extraQueries||[]).map(q=>({ q, approx:false })), ...buildAddressVariants(address)];
+  for(const item of queries){
+    const hit = await geocodeOnce(item.q);
+    if(hit) return { ...hit, approx: item.approx };
+  }
+  throw new Error(`找不到地址：「${address}」，請確認地址是否完整`);
+}
+async function routeDistance(a, b){
+  const url = `https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('路線查詢服務暫時無法使用');
+  const data = await res.json();
+  if(!data.routes || !data.routes.length) throw new Error('查無兩地之間的路線');
+  const r = data.routes[0];
+  return { km: r.distance/1000, minutes: r.duration/60 };
+}
+function formatMinutes(min){
+  if(min < 60) return `約 ${Math.round(min)} 分鐘`;
+  const h = Math.floor(min/60), m = Math.round(min%60);
+  return `約 ${h} 小時 ${m} 分鐘`;
+}
+
+function computeFare(org, distKm){
+  if(org.type === 'tiered'){
+    const hit = org.brackets.find(b => distKm <= b.upToKm);
+    if(!hit){
+      const last = org.brackets[org.brackets.length-1];
+      return { fare: null, note: `超過 ${last ? last.upToKm : '?'} 公里區間，請與居護所確認實際車資` };
+    }
+    return { fare: hit.fare, note: null };
+  }
+  const extraKm = Math.max(0, distKm - org.baseKm);
+  return { fare: org.baseFare + extraKm * org.perKmFare, note: null };
+}
+
+// ---------- 計算 ----------
+$('calcBtn').addEventListener('click', async ()=>{
+  const statusEl = $('status'), resultEl = $('result');
+  statusEl.className = 'status'; resultEl.classList.remove('show');
+
+  const org = orgs.find(o=>o.id===selectedOrgId);
+  if(!org){ statusEl.textContent = '請先新增並選擇居護所'; statusEl.className='status error'; return; }
+
+  $('calcBtn').disabled = true;
+
+  try{
+    let oneWayKm, minutes = null, presetLabel = '', isApprox = false;
+
+    if(destType === 'home'){
+      const destAddress = $('homeAddr').value.trim();
+      const manualKm = $('homeKm').value.trim();
+      if(manualKm){
+        oneWayKm = parseFloat(manualKm);
+        presetLabel = '（手動輸入）';
+      }else{
+        if(!destAddress){ throw new Error('請輸入案家地址，或直接填公里數'); }
+        statusEl.textContent = '查詢地址中…';
+        const [a, b] = await Promise.all([geocode(HOSPITAL_ADDRESS, HOSPITAL_QUERIES), geocode(destAddress)]);
+        isApprox = a.approx || b.approx;
+        statusEl.textContent = '計算路線中…';
+        const route = await routeDistance(a, b);
+        oneWayKm = route.km; minutes = route.minutes;
+      }
+    }else{
+      const fac = facilities.find(f=>f.id===selectedFacId);
+      if(!fac){ throw new Error('請先新增並選擇機構'); }
+      if(fac.km != null){
+        oneWayKm = fac.km; presetLabel = '（官方合作里程）';
+      }else if(fac.address){
+        statusEl.textContent = '查詢地址中…';
+        const [a, b] = await Promise.all([geocode(HOSPITAL_ADDRESS, HOSPITAL_QUERIES), geocode(fac.address)]);
+        isApprox = a.approx || b.approx;
+        statusEl.textContent = '計算路線中…';
+        const route = await routeDistance(a, b);
+        oneWayKm = route.km; minutes = route.minutes;
+      }else{
+        throw new Error('此機構尚未設定公里數或地址');
+      }
+    }
+
+    const isRoundTrip = org.roundTrip === 'two';
+    const distKm = isRoundTrip ? oneWayKm * 2 : oneWayKm;
+    const { fare, note } = computeFare(org, distKm);
+
+    $('kmOut').textContent = `${distKm.toFixed(2)} 公里${isRoundTrip ? '（來回）' : ''}${presetLabel}`;
+    $('timeOut').textContent = minutes != null ? formatMinutes(isRoundTrip ? minutes*2 : minutes) : '未查詢（採官方公里數）';
+    $('stdOut').textContent = `${org.name}（${fareSummary(org)}）`;
+    $('fareOut').textContent = fare!=null ? `NT$ ${Math.round(fare).toLocaleString()}` : '需人工確認';
+
+    resultEl.classList.add('show');
+    const combinedNote = [note, isApprox ? '部分地址查不到門牌，改用路名概略定位，實際距離可能略有誤差' : null].filter(Boolean).join('；');
+    statusEl.textContent = combinedNote;
+    statusEl.className = combinedNote ? 'status warn' : 'status';
+  }catch(err){
+    statusEl.textContent = err.message || '查詢失敗，請稍後再試';
+    statusEl.className = 'status error';
+  }finally{
+    $('calcBtn').disabled = false;
+  }
+});
+
+// ---------- 初始化 ----------
+renderOrgSelect(); renderOrgList();
+renderFacSelect(); renderFacList();
+</script>
+</body>
+</html>
