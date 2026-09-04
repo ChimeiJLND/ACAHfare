@@ -76,7 +76,6 @@
     cursor:pointer; font-family:inherit;
   }
   button.primary:hover{ background:#345349; }
-  button.primary:disabled{ background:#9db3ac; cursor:wait; }
   button.ghost{
     padding:9px 12px; border:1px solid var(--line); border-radius:8px; background:#fff;
     color:var(--teal-deep); font-family:inherit; font-size:13px; font-weight:700; cursor:pointer;
@@ -118,8 +117,6 @@
   .bracket-row button{ background:none; border:none; color:#B4503E; font-size:16px; cursor:pointer; padding:0 4px; }
   .bracket-head{ font-size:12px; color:var(--ink-soft); margin-bottom:6px; display:grid; grid-template-columns:1fr 1fr auto; gap:8px; }
   .bracket-head span:last-child{ width:22px; }
-
-  .fac-search{ margin-bottom:10px; }
 </style>
 </head>
 <body>
@@ -184,8 +181,8 @@
           </div>
 
           <div class="field" style="margin-top:14px;">
-            <label>來回計算</label>
-            <select id="f_orgRoundTrip"><option value="one">單程</option><option value="two">來回（距離 ×2）</option></select>
+            <label>計算方式</label>
+            <select id="f_orgRoundTrip"><option value="one">單趟</option><option value="two">來回（距離 ×2）</option></select>
           </div>
 
           <div style="display:flex; gap:10px;">
@@ -207,12 +204,12 @@
 
     <div id="homeField">
       <div class="field">
-        <label for="homeAddr">案家地址</label>
-        <input type="text" id="homeAddr" placeholder="輸入案家完整地址">
+        <label for="homeKm">案家公里數（單趟，離醫院公里數）</label>
+        <input type="number" id="homeKm" min="0" step="0.1" placeholder="例：8.5">
       </div>
       <div class="field">
-        <label for="homeKm">或直接輸入公里數（選填，地圖查不到地址時可用這個跳過查詢）</label>
-        <input type="number" id="homeKm" min="0" step="0.1" placeholder="例：8.5，留空則自動查詢">
+        <label for="homeAddr">案家地址（備註用，選填，不參與計算）</label>
+        <input type="text" id="homeAddr" placeholder="方便自己辨識用，可留空">
       </div>
     </div>
 
@@ -231,10 +228,9 @@
           <div class="form-box" id="facForm" style="display:none;">
             <div class="field"><label>機構名稱</label><input type="text" id="f_facName"></div>
             <div class="row2">
-              <div class="field"><label>官方合作公里數（選填，優先使用）</label><input type="number" id="f_facKm" min="0" step="0.1" placeholder="例：2.9"></div>
+              <div class="field"><label>公里數（離醫院，單趟）</label><input type="number" id="f_facKm" min="0" step="0.1" placeholder="例：2.9"></div>
               <div class="field"><label>電話（選填）</label><input type="text" id="f_facPhone" placeholder="例：06-1234567"></div>
             </div>
-            <div class="field"><label>地址（選填，未填公里數時用於自動查詢距離）</label><input type="text" id="f_facAddr"></div>
             <div style="display:flex; gap:10px;">
               <button class="ghost" id="facSaveBtn" type="button">儲存</button>
               <button class="link danger" id="facCancelBtn" type="button">取消</button>
@@ -247,19 +243,17 @@
 
   <!-- 計算 -->
   <div class="card">
-    <button class="primary" id="calcBtn">計算距離與車資</button>
+    <button class="primary" id="calcBtn">計算車資</button>
     <div class="status" id="status"></div>
     <div class="result" id="result">
-      <div class="result-row"><span class="k">行車距離</span><span class="v" id="kmOut">–</span></div>
-      <div class="result-row"><span class="k">預估車程</span><span class="v" id="timeOut">–</span></div>
+      <div class="result-row"><span class="k">計費距離</span><span class="v" id="kmOut">–</span></div>
       <div class="result-row"><span class="k">車資標準</span><span class="v" id="stdOut">–</span></div>
       <div class="result-row total"><span class="k">預估車資</span><span class="v" id="fareOut">–</span></div>
     </div>
   </div>
 
   <div class="foot">
-    案家地址查詢由 OpenStreetMap Nominatim 提供，路線由 OSRM 提供。<br>
-    ACAH 合作機構之公里數採用醫院提供的官方合作里程，不再另外查詢路線。<br>
+    公里數皆為手動輸入或醫院提供之官方合作里程，不透過地圖服務自動查詢。<br>
     清單與車資標準儲存在此瀏覽器中，換裝置需重新輸入。
   </div>
 </div>
@@ -268,13 +262,9 @@
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 
-const HOSPITAL_NAME = '佳里奇美醫院';
-const HOSPITAL_ADDRESS = '台南市佳里區佳興里佳里興606號';
-const HOSPITAL_QUERIES = ['佳里奇美醫院, 台南市佳里區', '台南市佳里區佳里興606號'];
-
 // ---------- 資料儲存 ----------
 const ORG_KEY = 'mileage-orgs-v6';       // 居護所（車資標準，支援 linear / tiered）
-const FAC_KEY = 'mileage-facilities-v2'; // 機構（ACAH 合作機構，含官方公里數）
+const FAC_KEY = 'mileage-facilities-v3'; // 機構（ACAH 合作機構，僅公里數，不含地址查詢）
 
 function loadList(key){ try{ return JSON.parse(localStorage.getItem(key)) || []; }catch(e){ return []; } }
 function saveList(key, arr){ localStorage.setItem(key, JSON.stringify(arr)); }
@@ -287,7 +277,7 @@ const DEFAULT_ORGS = [
   { id: uid(), name:'永春居護所', type:'linear', baseFare:85, baseKm:1.25, perKmFare:25, roundTrip:'two', brackets:[] }
 ];
 
-// ACAH 合作機構清單：公里數為醫院提供的官方合作里程（單程，離醫院公里數）
+// ACAH 合作機構清單：公里數為醫院提供的官方合作里程（單趟，離醫院公里數）
 const DEFAULT_FACILITIES = [
   { name:'佳暘護理之家', phone:'06-7215159', km:2.9 },
   { name:'公園老人長期照顧中心', phone:'0936-816673', km:2.9 },
@@ -305,7 +295,7 @@ const DEFAULT_FACILITIES = [
   { name:'麗新老人養護中心', phone:'06-2873078', km:16 },
   { name:'佳欣老人長期照顧中心', phone:'06-2873078', km:16 },
   { name:'融園護理之家', phone:'06-5793333', km:20.5 }
-].map(f => ({ id: uid(), address:'', ...f }));
+].map(f => ({ id: uid(), ...f }));
 
 let orgs = loadList(ORG_KEY);
 if(!orgs.length){ orgs = DEFAULT_ORGS; saveList(ORG_KEY, orgs); }
@@ -349,7 +339,7 @@ function renderOrgSelect(){
 function renderOrgInfo(){
   const o = orgs.find(x=>x.id===selectedOrgId);
   if(!o){ $('orgInfo').textContent = '尚未選擇居護所'; return; }
-  $('orgInfo').innerHTML = `<b>${o.name}</b>　${fareSummary(o)}（預設${o.roundTrip==='two'?'來回':'單程'}）`;
+  $('orgInfo').innerHTML = `<b>${o.name}</b>　${fareSummary(o)}（${o.roundTrip==='two'?'來回':'單趟'}計算）`;
 }
 function renderOrgList(){
   const box = $('orgList');
@@ -361,7 +351,7 @@ function renderOrgList(){
     div.innerHTML = `
       <div>
         <div class="name">${o.name}</div>
-        <div class="meta">${fareSummary(o)}，預設${o.roundTrip==='two'?'來回':'單程'}</div>
+        <div class="meta">${fareSummary(o)}，${o.roundTrip==='two'?'來回':'單趟'}計算</div>
       </div>
       <div class="actions">
         <button class="link" data-edit="${o.id}">編輯</button>
@@ -467,13 +457,11 @@ $('orgSelect').addEventListener('change', e=>{
   renderOrgInfo();
 });
 
-// ---------- 機構：下拉、資訊卡、清單 ----------
+// ---------- 機構：下拉、清單 ----------
 function facSummary(f){
-  const parts = [];
-  if(f.km != null && f.km !== '') parts.push(`官方公里數 ${f.km} km`);
+  const parts = [`${f.km} km`];
   if(f.phone) parts.push(f.phone);
-  if(f.address) parts.push(f.address);
-  return parts.length ? parts.join('｜') : '尚未設定公里數或地址';
+  return parts.join('｜');
 }
 function renderFacSelect(){
   const sel = $('facilitySelect');
@@ -525,7 +513,6 @@ function openFacForm(id){
   $('f_facName').value = f ? f.name : '';
   $('f_facKm').value = f && f.km != null ? f.km : '';
   $('f_facPhone').value = f ? (f.phone||'') : '';
-  $('f_facAddr').value = f ? (f.address||'') : '';
   $('facForm').style.display = 'block';
 }
 $('facAddBtn').addEventListener('click', ()=>openFacForm(null));
@@ -533,15 +520,13 @@ $('facCancelBtn').addEventListener('click', ()=>{ $('facForm').style.display='no
 $('facSaveBtn').addEventListener('click', ()=>{
   const name = $('f_facName').value.trim();
   const kmRaw = $('f_facKm').value.trim();
-  const address = $('f_facAddr').value.trim();
   if(!name){ alert('請填寫機構名稱'); return; }
-  if(!kmRaw && !address){ alert('請至少填寫官方公里數或地址其中一項'); return; }
+  if(!kmRaw){ alert('請填寫公里數'); return; }
   const entry = {
     id: editingFacId || uid(),
     name,
-    km: kmRaw ? parseFloat(kmRaw) : null,
-    phone: $('f_facPhone').value.trim(),
-    address
+    km: parseFloat(kmRaw),
+    phone: $('f_facPhone').value.trim()
   };
   if(editingFacId){
     facilities = facilities.map(f=>f.id===editingFacId?entry:f);
@@ -569,48 +554,7 @@ $('destTypeSeg').addEventListener('click', e=>{
   $('facilityField').style.display = destType==='facility' ? 'block' : 'none';
 });
 
-// ---------- 地圖查詢 ----------
-async function geocodeOnce(query){
-  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tw&q=${encodeURIComponent(query)}`;
-  const res = await fetch(url, { headers: { 'Accept-Language': 'zh-TW' } });
-  if(!res.ok) throw new Error('地址查詢服務暫時無法使用');
-  const data = await res.json();
-  if(!data.length) return null;
-  return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
-}
-function buildAddressVariants(address){
-  const variants = [{ q: address, approx: false }];
-  // 去掉「OO里」這類村里名稱後再試一次，避免村里名干擾查詢（仍是精確門牌，非概略）
-  const noVillage = address.replace(/[\u4e00-\u9fa5]{1,4}里(?=[\u4e00-\u9fa5\d])/, '');
-  if(noVillage !== address) variants.push({ q: noVillage, approx: false });
-  // 去掉門牌號只留路名，適用於太新、地圖資料庫還沒收錄門牌的建案（此時是概略定位）
-  const roadOnly = address.replace(/\d+(?:之\d+)?號.*$/, '').trim();
-  if(roadOnly && !variants.some(v=>v.q===roadOnly)) variants.push({ q: roadOnly, approx: true });
-  return variants;
-}
-async function geocode(address, extraQueries){
-  const queries = [...(extraQueries||[]).map(q=>({ q, approx:false })), ...buildAddressVariants(address)];
-  for(const item of queries){
-    const hit = await geocodeOnce(item.q);
-    if(hit) return { ...hit, approx: item.approx };
-  }
-  throw new Error(`找不到地址：「${address}」，請確認地址是否完整`);
-}
-async function routeDistance(a, b){
-  const url = `https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`;
-  const res = await fetch(url);
-  if(!res.ok) throw new Error('路線查詢服務暫時無法使用');
-  const data = await res.json();
-  if(!data.routes || !data.routes.length) throw new Error('查無兩地之間的路線');
-  const r = data.routes[0];
-  return { km: r.distance/1000, minutes: r.duration/60 };
-}
-function formatMinutes(min){
-  if(min < 60) return `約 ${Math.round(min)} 分鐘`;
-  const h = Math.floor(min/60), m = Math.round(min%60);
-  return `約 ${h} 小時 ${m} 分鐘`;
-}
-
+// ---------- 車資計算 ----------
 function computeFare(org, distKm){
   if(org.type === 'tiered'){
     const hit = org.brackets.find(b => distKm <= b.upToKm);
@@ -624,70 +568,35 @@ function computeFare(org, distKm){
   return { fare: org.baseFare + extraKm * org.perKmFare, note: null };
 }
 
-// ---------- 計算 ----------
-$('calcBtn').addEventListener('click', async ()=>{
+$('calcBtn').addEventListener('click', ()=>{
   const statusEl = $('status'), resultEl = $('result');
   statusEl.className = 'status'; resultEl.classList.remove('show');
 
   const org = orgs.find(o=>o.id===selectedOrgId);
   if(!org){ statusEl.textContent = '請先新增並選擇居護所'; statusEl.className='status error'; return; }
 
-  $('calcBtn').disabled = true;
-
-  try{
-    let oneWayKm, minutes = null, presetLabel = '', isApprox = false;
-
-    if(destType === 'home'){
-      const destAddress = $('homeAddr').value.trim();
-      const manualKm = $('homeKm').value.trim();
-      if(manualKm){
-        oneWayKm = parseFloat(manualKm);
-        presetLabel = '（手動輸入）';
-      }else{
-        if(!destAddress){ throw new Error('請輸入案家地址，或直接填公里數'); }
-        statusEl.textContent = '查詢地址中…';
-        const [a, b] = await Promise.all([geocode(HOSPITAL_ADDRESS, HOSPITAL_QUERIES), geocode(destAddress)]);
-        isApprox = a.approx || b.approx;
-        statusEl.textContent = '計算路線中…';
-        const route = await routeDistance(a, b);
-        oneWayKm = route.km; minutes = route.minutes;
-      }
-    }else{
-      const fac = facilities.find(f=>f.id===selectedFacId);
-      if(!fac){ throw new Error('請先新增並選擇機構'); }
-      if(fac.km != null){
-        oneWayKm = fac.km; presetLabel = '（官方合作里程）';
-      }else if(fac.address){
-        statusEl.textContent = '查詢地址中…';
-        const [a, b] = await Promise.all([geocode(HOSPITAL_ADDRESS, HOSPITAL_QUERIES), geocode(fac.address)]);
-        isApprox = a.approx || b.approx;
-        statusEl.textContent = '計算路線中…';
-        const route = await routeDistance(a, b);
-        oneWayKm = route.km; minutes = route.minutes;
-      }else{
-        throw new Error('此機構尚未設定公里數或地址');
-      }
-    }
-
-    const isRoundTrip = org.roundTrip === 'two';
-    const distKm = isRoundTrip ? oneWayKm * 2 : oneWayKm;
-    const { fare, note } = computeFare(org, distKm);
-
-    $('kmOut').textContent = `${distKm.toFixed(2)} 公里${isRoundTrip ? '（來回）' : ''}${presetLabel}`;
-    $('timeOut').textContent = minutes != null ? formatMinutes(isRoundTrip ? minutes*2 : minutes) : '未查詢（採官方公里數）';
-    $('stdOut').textContent = `${org.name}（${fareSummary(org)}）`;
-    $('fareOut').textContent = fare!=null ? `NT$ ${Math.round(fare).toLocaleString()}` : '需人工確認';
-
-    resultEl.classList.add('show');
-    const combinedNote = [note, isApprox ? '部分地址查不到門牌，改用路名概略定位，實際距離可能略有誤差' : null].filter(Boolean).join('；');
-    statusEl.textContent = combinedNote;
-    statusEl.className = combinedNote ? 'status warn' : 'status';
-  }catch(err){
-    statusEl.textContent = err.message || '查詢失敗，請稍後再試';
-    statusEl.className = 'status error';
-  }finally{
-    $('calcBtn').disabled = false;
+  let oneWayKm;
+  if(destType === 'home'){
+    const kmRaw = $('homeKm').value.trim();
+    if(!kmRaw){ statusEl.textContent = '請輸入案家公里數'; statusEl.className='status error'; return; }
+    oneWayKm = parseFloat(kmRaw);
+  }else{
+    const fac = facilities.find(f=>f.id===selectedFacId);
+    if(!fac){ statusEl.textContent = '請先新增並選擇機構'; statusEl.className='status error'; return; }
+    oneWayKm = fac.km;
   }
+
+  const isRoundTrip = org.roundTrip === 'two';
+  const distKm = isRoundTrip ? oneWayKm * 2 : oneWayKm;
+  const { fare, note } = computeFare(org, distKm);
+
+  $('kmOut').textContent = `${distKm.toFixed(2)} 公里${isRoundTrip ? '（來回）' : '（單趟）'}`;
+  $('stdOut').textContent = `${org.name}（${fareSummary(org)}）`;
+  $('fareOut').textContent = fare!=null ? `NT$ ${Math.round(fare).toLocaleString()}` : '需人工確認';
+
+  resultEl.classList.add('show');
+  statusEl.textContent = note || '';
+  statusEl.className = note ? 'status warn' : 'status';
 });
 
 // ---------- 初始化 ----------
